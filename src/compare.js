@@ -48,7 +48,9 @@ function maskCalc (s) {
   }
   return out
 }
-const sameInBrowser = (a, b) => a === b || (/calc\(/i.test(a) && kind(a, b) === 'division' && maskCalc(a) === maskCalc(b))
+// unique-id() gives other names in every run, so "x-u8a5yny" and "x-ukrbgd0" are the same thing.
+const maskIds = (s) => s.replace(/(^|[^a-z0-9])u[a-z0-9]{5,8}(?![a-z0-9])/g, '$1u*')
+const sameInBrowser = (a, b) => a === b || maskIds(a) === maskIds(b) || (/calc\(/i.test(a) && kind(a, b) === 'division' && maskCalc(a) === maskCalc(b))
 
 // "selector|property: value" for every declaration, in order.
 function declarations (css) {
@@ -75,7 +77,7 @@ function declarations (css) {
 }
 
 const COLOR = /(^|[^\w-])(red|green|blue|hue|saturation|lightness|whiteness|blackness|adjust-hue|saturate|desaturate|lighten|darken|opacify|fade-in|transparentize|fade-out)\(/
-const SLASH = /(^|[^\w#.-])[\d.]+[a-z%]*\/[\d.]+/i
+const SLASH = /(^|[^\w#.-])-?[\d.]+[a-z%]*\/-?[\d.]+/i
 
 function kind (before, after) {
   before = tidy(before)
@@ -91,12 +93,14 @@ function diff (a, b) {
   const changes = []
   const key = (d) => tidy(d.where) + '|' + tidy(d.text)
   if (x.length === y.length) {
-    x.forEach((d, i) => { if (!sameInBrowser(key(d), key(y[i]))) changes.push({ selector: y[i].where, before: d.text === '{' ? d.where : d.text, after: y[i].text === '{' ? y[i].where : y[i].text }) })
+    // Line by line: a changed selector is reported once, not again for each of its declarations.
+    const own = (d) => tidy(d.text === '{' ? d.where + '{' : d.text)
+    x.forEach((d, i) => { if (!sameInBrowser(own(d), own(y[i]))) changes.push({ selector: y[i].where, before: d.text === '{' ? d.where : d.text, after: y[i].text === '{' ? y[i].where : y[i].text }) })
   } else {
-    const inY = new Set(y.map(key))
-    const inX = new Set(x.map(key))
-    for (const d of x) if (!inY.has(key(d)) && d.text !== '{') changes.push({ selector: d.where, before: d.text, after: '' })
-    for (const d of y) if (!inX.has(key(d)) && d.text !== '{') changes.push({ selector: d.where, before: '', after: d.text })
+    const inY = new Set(y.map((d) => maskIds(key(d))))
+    const inX = new Set(x.map((d) => maskIds(key(d))))
+    for (const d of x) if (!inY.has(maskIds(key(d))) && d.text !== '{') changes.push({ selector: d.where, before: d.text, after: '' })
+    for (const d of y) if (!inX.has(maskIds(key(d))) && d.text !== '{') changes.push({ selector: d.where, before: '', after: d.text })
     if (!changes.length) changes.push({ selector: '', before: `${x.length} parts`, after: `${y.length} parts` })
   }
   return changes.map((c) => ({ kind: kind(c.before, c.after), ...c }))

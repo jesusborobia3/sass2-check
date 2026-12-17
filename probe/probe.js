@@ -34,6 +34,17 @@ function entries (root) {
 // path inside node_modules: "bootstrap/scss/_functions.scss"
 const short = (f) => String(f || '').split(/node_modules[\\/]/).pop().replace(/\\/g, '/')
 
+// Long values (selectors, data: URLs) are cut around the first difference, not before it.
+function cut (a, b) {
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  const from = i > 100 ? i - 60 : 0
+  const part = (s) => (from ? '…' : '') + s.slice(from, from + 160) + (s.length > from + 160 ? '…' : '')
+  return { before: a && part(a), after: b && part(b) }
+}
+
+const message = (s) => s.replace(/\s+/g, ' ').trim()
+
 function summarize (results) {
   const count = (s) => results.filter((r) => r.status === s).length
   const files = { same: count('same'), changes: count('changes'), breaks: count('breaks'), skipped: count('fails-in-v1') + count('timeout') }
@@ -42,14 +53,14 @@ function summarize (results) {
   const row = { verdict, files }
   const site = (x) => ({ file: short(x.file), line: x.line, text: x.text, ...(x.id ? { id: x.id } : {}) })
   const broken = results.find((r) => r.status === 'breaks')
-  if (broken) row.error = { text: broken.error.split('\n')[0].slice(0, 200), ...(broken.at ? { at: site(broken.at) } : {}) }
+  if (broken) row.error = { text: message(broken.error).slice(0, 200), ...(broken.at ? { at: site(broken.at) } : {}) }
   const changed = results.filter((r) => r.status === 'changes')
   if (changed.length) {
     const seen = new Set()
     row.changes = changed.flatMap((r) => r.changes.map((c) => ({ ...c, file: short(r.file) })))
       .sort((a, b) => (a.kind === 'other') - (b.kind === 'other'))
       .filter((c) => { const k = c.before + c.after; return !seen.has(k) && seen.add(k) }).slice(0, 3)
-      .map((c) => ({ kind: c.kind, file: c.file, selector: c.selector.slice(-120), before: c.before.slice(0, 160), after: c.after.slice(0, 160) }))
+      .map((c) => ({ kind: c.kind, file: c.file, selector: c.selector.slice(-120), ...cut(c.before, c.after) }))
   }
   if (broken || changed.length) {
     const seen = new Set()
@@ -93,4 +104,4 @@ if (require.main === module) {
   }
   fs.writeFileSync(out, JSON.stringify({ versions, rows }))
 }
-module.exports = { entries, summarize, short }
+module.exports = { entries, summarize, short, cut }

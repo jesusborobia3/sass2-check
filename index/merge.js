@@ -19,13 +19,16 @@ function join (shards, expected, now) {
   return { generated: now, versions: shards[0].versions, packages }
 }
 
-// Not news: a package seen for the first time, or one that could not be tested in either run.
+// Not news: a package seen for the first time, one that could not be tested in either run, or a
+// verdict that moved with the same package and the same Sass (then only our probe changed).
 function changes (old, idx) {
   const before = new Map(((old && old.packages) || []).map((p) => [p.name, p]))
+  const sameSass = old && JSON.stringify(old.versions) === JSON.stringify(idx.versions)
   const out = []
   for (const p of idx.packages) {
     const o = before.get(p.name)
     if (!o || o.verdict === p.verdict || o.verdict === 'untested' || p.verdict === 'untested') continue
+    if (sameSass && o.version === p.version) continue
     out.push({ date: idx.generated, name: p.name, from: o.verdict, to: p.verdict, version: p.version, prevVersion: o.version })
   }
   return out

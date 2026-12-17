@@ -80,8 +80,9 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;pad
 <textarea id="pkg" rows="4" spellcheck="false"></textarea></p>
 <div id="mine" aria-live="polite"></div>
 <p><small>To check your own Sass: <code>npx github:jesusborobia3/sass2-check</code> (Node 20.19 or later).
-Each package is tested with its default settings and the files that compile on their own, so "Same CSS" does not cover mixins you call or variables you change.
-A package that only ships plain CSS is not affected. Until a package is fixed, staying on <code>sass@1</code> keeps it working.
+Each package is tested with its default settings and the files that compile on their own, so "Same CSS" does not cover mixins you call or variables you change, and a few of the changed rows mean the same in a browser.
+Many people who download these packages only use their compiled CSS, which Sass 2 does not touch.
+Until a package is fixed, staying on <code>sass@1</code> keeps it working.
 Wrong row? <a href="${REPO}/issues">Open an issue</a>. · <a href="feed.xml">RSS of changes</a> · <a href="index.json">JSON</a> · <a href="${REPO}">Code</a></small></p>
 ${recent ? `<h2>Recent changes</h2><ul>${recent}</ul>` : ''}
 <p>${buttons} <input id="q" type="search" placeholder="Filter by name" aria-label="Filter by name"> <span id="n" class="muted" aria-live="polite"></span></p>

@@ -6,7 +6,7 @@ const path = require('path')
 const { join, changes } = require('../index/merge')
 const { html, rss, ORDER, LABEL, HELP } = require('../index/site')
 const { packageNames } = require('../index/app')
-const { summarize } = require('../probe/probe')
+const { summarize, cut } = require('../probe/probe')
 
 const V = { v1: '1.0.0', v2: '2.0.0' }
 const pkg = (name, verdict, more) => ({ name, version: '1.0.0', weekly: 10, verdict, files: {}, ...more })
@@ -60,4 +60,11 @@ test('published data: every package has a known verdict', () => {
   for (const p of idx.packages) assert.ok(LABEL[p.verdict] && HELP[p.verdict] && ORDER.includes(p.verdict), p.name)
   assert.equal(new Set(idx.packages.map((p) => p.name)).size, idx.packages.length)
   assert.ok(!/\/(home|tmp)\/|s2-\w{6}/.test(JSON.stringify(idx)), 'a path of the machine that ran the probe leaked')
+})
+
+test('long values are cut around the difference', () => {
+  const c = cut('x'.repeat(300) + 'A', 'x'.repeat(300) + 'B')
+  assert.match(c.before, /^….*A$/)
+  assert.match(c.after, /B$/)
+  assert.deepEqual(cut('a', ''), { before: 'a', after: '' })
 })

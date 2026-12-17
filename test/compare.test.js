@@ -81,3 +81,12 @@ test('diff is not fooled by braces and semicolons inside strings and urls', () =
   const css = '.a{content:"};{";background:url(data:image/png;base64,AA)}'
   assert.deepEqual(diff(css, css + ' '), [])
 })
+
+test('names from unique-id() are not a difference', () => {
+  assert.equal(one('$n: "in-#{unique-id()}"; .a { animation: $n 1s } @keyframes #{$n} { to { color: red } }').status, 'same')
+})
+
+test('a negative division is a division, and a changed selector is reported once', () => {
+  assert.equal(one('$w: 16px; .a { margin: -$w / 2 }').changes[0].kind, 'division')
+  assert.equal(diff('.a{b:1;c:2}', '.z{b:1;c:2}').length, 1)
+})
