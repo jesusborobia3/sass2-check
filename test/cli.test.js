@@ -1,0 +1,59 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { spawnSync } = require('child_process')
+const BIN = path.join(__dirname, '../bin/sass2-check.js')
+
+function project (files) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 's2c-')))
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
+    fs.writeFileSync(path.join(dir, name), text)
+  }
+  return dir
+}
+const run = (cwd, ...args) => spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8' })
+
+test('exit 0 and a summary when nothing changes', () => {
+  const r = run(project({ 'a.scss': '.a { color: red }' }))
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /1 files.*0 break, 0 change, 1 same/)
+})
+
+test('exit 1, and the partial that holds the division is named', () => {
+  const dir = project({ 'src/a.scss': '@use "b";', 'src/_b.scss': '$w: 10px;\n.b { width: $w / 4 }', 'node_modules/x/x.scss': '.x { width: lighten(red, 1%) }' })
+  const r = run(dir)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /CHANGES {2}src\/a\.scss \(1\)/)
+  assert.match(r.stdout, /src\/_b\.scss:2/)
+  assert.match(r.stdout, /1 files/)
+})
+
+test('node_modules, ~package and --alias are resolved', () => {
+  const dir = project({
+    'a.scss': '@use "~lib/one"; @use "lib/two"; @use "@/three";',
+    'node_modules/lib/one.scss': '.one { color: red }',
+    'node_modules/lib/two.scss': '.two { color: red }',
+    'src/three.scss': '.three { color: red }'
+  })
+  const r = run(dir, 'a.scss', '--alias', '@=src')
+  assert.equal(r.status, 0, r.stdout)
+  assert.match(r.stdout, /1 same/)
+})
+
+test('json and github formats', () => {
+  const dir = project({ 'a.scss': '.a { color: lighten(#336699, 10%) }' })
+  const j = JSON.parse(run(dir, '--format', 'json').stdout)
+  assert.equal(j.results[0].status, 'changes')
+  assert.match(j.versions.v2, /^2\./)
+  assert.match(run(dir, '--format=github').stdout, /^::error file=a\.scss,title=CSS changes with Sass 2::/)
+})
+
+test('bad usage exits with 2', () => {
+  const dir = project({ 'a.scss': '' })
+  for (const args of [['--nope'], ['missing.scss'], ['--format', 'xml'], ['--max', '0'], ['--alias', 'x']]) assert.equal(run(dir, ...args).status, 2, args.join(' '))
+  assert.equal(run(project({ 'x.txt': '' })).status, 2)
+})

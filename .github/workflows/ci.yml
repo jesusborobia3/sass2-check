@@ -1,0 +1,41 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: test ! -f data/index.json || node index/site.js data "$RUNNER_TEMP/site"
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          mkdir demo
+          echo '.a { color: red }' > demo/same.scss
+          mkdir demo2
+          echo '$w: 10px; .a { width: $w / 4 }' > demo2/changes.scss
+      - uses: ./
+        with:
+          paths: demo
+      - id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: demo2
+      - run: test "${{ steps.bad.outcome }}" = failure

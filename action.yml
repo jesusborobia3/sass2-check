@@ -1,0 +1,33 @@
+name: sass2-check
+description: Compile your Sass with v1 and v2 and report what breaks or changes
+branding:
+  icon: alert-triangle
+  color: purple
+inputs:
+  paths:
+    description: Space-separated files or folders
+    default: .
+  load-path:
+    description: Space-separated extra load paths
+    default: ""
+  alias:
+    description: Space-separated bundler aliases, for example "@=src"
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent --prefix "$GITHUB_ACTION_PATH"
+    - shell: bash
+      env:
+        S_PATHS: ${{ inputs.paths }}
+        S_LOAD: ${{ inputs.load-path }}
+        S_ALIAS: ${{ inputs.alias }}
+      run: |
+        read -ra args <<< "$S_PATHS"
+        read -ra load <<< "$S_LOAD"
+        read -ra alias <<< "$S_ALIAS"
+        for x in "${load[@]}"; do args+=(--load-path "$x"); done
+        for x in "${alias[@]}"; do args+=(--alias "$x"); done
+        node "$GITHUB_ACTION_PATH/bin/sass2-check.js" "${args[@]}" --format github || [ $? -eq 1 ]
+        node "$GITHUB_ACTION_PATH/bin/sass2-check.js" "${args[@]}"

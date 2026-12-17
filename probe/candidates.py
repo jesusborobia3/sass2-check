@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'data/packages.json'
 MIN_DOWNLOADS = 2000
+# Generated in series from one template: a few of them stand for the rest.
+SERIES = {'@fontsource': 3, '@fontsource-variable': 3}
 KEYWORDS = (ROOT / 'probe/keywords.txt').read_text().split('\n')
 
 
@@ -60,6 +62,18 @@ def listing(item):
     return {'name': name, 'version': d['version'], 'weekly': weekly, 'sass_files': n} if n else None
 
 
+def thin(rows):
+    """Keeps the most downloaded packages of each scope in SERIES, and everything else."""
+    seen = {}
+    out = []
+    for r in sorted(rows, key=lambda r: (-r['weekly'], r['name'])):
+        scope = r['name'].split('/')[0]
+        seen[scope] = seen.get(scope, 0) + 1
+        if scope not in SERIES or seen[scope] <= SERIES[scope]:
+            out.append(r)
+    return out
+
+
 def main():
     if len(sys.argv) > 1:
         found = json.load(open(sys.argv[1]))
@@ -68,16 +82,17 @@ def main():
     old = {p['name']: p['weekly'] for p in json.loads(OUT.read_text())} if OUT.exists() else {}
     for name, weekly in old.items():  # search results come and go: never lose a known package
         found.setdefault(name, weekly)
-    todo = [(n, w) for n, w in found.items() if w >= MIN_DOWNLOADS]
+    todo = thin([{'name': n, 'weekly': w} for n, w in found.items() if w >= MIN_DOWNLOADS])
+    todo = [(r['name'], r['weekly']) for r in todo]
     with ThreadPoolExecutor(24) as pool:
         rows = [r for r in pool.map(listing, todo) if r]
     failed = [r['name'] for r in rows if r.get('failed')]
     rows = [r for r in rows if not r.get('failed')]
     if len(failed) > len(todo) * 0.02:
         raise SystemExit(f'{len(failed)} listings failed, for example {failed[:5]}')
-    if old and len(rows) < len(old) * 0.8:
+    if old and len(rows) < len(thin([{'name': n, 'weekly': w} for n, w in old.items()])) * 0.8:
         raise SystemExit(f'only {len(rows)} packages, {len(old)} before: keeping the old list')
-    rows.sort(key=lambda r: (-r['weekly'], r['name']))
+    rows = thin(rows)
     OUT.write_text('[\n' + ',\n'.join(json.dumps(r) for r in rows) + '\n]\n')
     print(len(found), 'candidates,', len(todo), 'listed,', len(rows), 'ship Sass,', len(failed), 'failed')
 

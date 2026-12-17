@@ -1,0 +1,84 @@
+name: weekly index
+# Finds the packages, compiles them with the newest Sass 1 and 2, and records what changed.
+# The jobs that install third-party packages have no write token and no secrets.
+on:
+  schedule:
+    - cron: '37 4 * * 4'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['probe/**', '.github/workflows/weekly.yml']
+permissions:
+  contents: read
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      # A push re-tests the known list; the weekly run also searches npm for new packages.
+      - if: github.event_name != 'push'
+        run: python3 probe/candidates.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: data/packages.json
+  probe:
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: data }
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-save --no-audit --no-fund sass-v1@npm:sass@1 sass-v2@npm:sass@2
+      - run: node probe/probe.js ${{ matrix.shard }} 16 shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+  merge:
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: data }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+          merge-multiple: true
+      - run: node index/merge.js "$RUNNER_TEMP/shards"
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm test
+      - name: Commit data
+        run: |
+          git config user.name "sass2-check bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: weekly index $(date -u +%F)"
+          ok=0
+          for n in 1 2 3; do
+            if git pull --rebase -X theirs -q origin main && git push; then ok=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((n * 15))
+          done
+          [ "$ok" = 1 ]

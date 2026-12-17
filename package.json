@@ -5,9 +5,15 @@
   "license": "MIT",
   "private": true,
   "repository": "github:jesusborobia3/sass2-check",
-  "bin": { "sass2-check": "bin/sass2-check.js" },
-  "engines": { "node": ">=20.19.0" },
-  "scripts": { "test": "node --test" },
+  "bin": {
+    "sass2-check": "bin/sass2-check.js"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
   "dependencies": {
     "sass-v1": "npm:sass@1.109.0",
     "sass-v2": "npm:sass@^2.1.0"
