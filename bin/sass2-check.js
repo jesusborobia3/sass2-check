@@ -13,7 +13,7 @@ what compiles to different CSS. Without paths it takes every non-partial .scss a
 Options:
   --load-path <dir>    extra load path (repeatable); the nearest node_modules is always added
   --alias <name=dir>   bundler alias, for example --alias @=src (repeatable)
-  --format <f>         text (default), json, github
+  --format <f>         text (default), json, github, markdown
   --max <n>            differences to print per file (default 5)
   -h, --help           this help
 
@@ -43,7 +43,7 @@ function parse (argv) {
     else if (a.startsWith('-')) throw new Error(`unknown option ${a}`)
     else o.paths.push(a)
   }
-  if (!['text', 'json', 'github'].includes(o.format)) throw new Error(`unknown format ${o.format}`)
+  if (!['text', 'json', 'github', 'markdown'].includes(o.format)) throw new Error(`unknown format ${o.format}`)
   if (!Number.isInteger(o.max) || o.max < 1) throw new Error('--max needs a positive number')
   return o
 }
@@ -100,6 +100,33 @@ function github (results) {
   return out.join('\n')
 }
 
+// Escape text for a Markdown table cell: "|" would end the cell, a backtick would open
+// code, and *, _, ~, < or [ would turn CSS values into formatting, HTML or links.
+const cell = (s) => String(s).replace(/\r?\n/g, ' ').replace(/[\\`*_[\]<>|~]/g, '\\$&')
+
+function markdown (results) {
+  const n = (s) => results.filter((r) => r.status === s).length
+  const out = [
+    `### sass2-check: Sass ${versions.v1} and ${versions.v2}`,
+    '',
+    `${results.length} files: ${n('breaks')} break, ${n('changes')} change, ${n('same')} same, ${n('fails-in-v1') + n('timeout')} skipped`
+  ]
+  const rows = results.filter((r) => r.status === 'breaks' || r.status === 'changes')
+  if (!rows.length) return out.join('\n')
+  out.push('', '| File | Result | First difference |', '| --- | --- | --- |')
+  for (const r of rows) {
+    if (r.status === 'breaks') {
+      const where = at(r.at) ? ` (${at(r.at)})` : ''
+      out.push(`| ${cell(rel(r.file))} | Breaks | ${cell(r.error.split('\n')[0] + where)} |`)
+    } else {
+      const c = r.changes[0]
+      const where = c.selector ? `${cell(c.selector)}<br>` : ''
+      out.push(`| ${cell(rel(r.file))} | Changes (${r.changes.length}) | ${where}v1: ${cell(c.before || '(nothing)')}<br>v2: ${cell(c.after || '(nothing)')} |`)
+    }
+  }
+  return out.join('\n')
+}
+
 function main () {
   let o
   const files = []
@@ -120,7 +147,7 @@ function main () {
   const nm = nodeModules(process.cwd())
   const results = compare([...new Set(files)], { loadPaths: [...(nm ? [nm] : []), ...o.loadPaths], aliases: o.aliases })
   if (o.format === 'json') console.log(JSON.stringify({ versions, results }, null, 2))
-  else { const t = o.format === 'github' ? github(results) : text(results, o); if (t) console.log(t) }
+  else { const t = o.format === 'github' ? github(results) : o.format === 'markdown' ? markdown(results) : text(results, o); if (t) console.log(t) }
   return results.some((r) => r.status === 'breaks' || r.status === 'changes') ? 1 : 0
 }
 
