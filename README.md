@@ -30,7 +30,9 @@ CHANGES  a.scss (1)
            a.scss:1  $w / 4  ("/" no longer divides: use math.div())
 ```
 
-`--format json` and `--format github` are there for scripts and CI. The exit code is 1 if something breaks or changes.
+`--format json` and `--format github` are there for scripts and CI. `--format markdown` prints a table of the files that
+break or change, with the first difference, and the GitHub Action adds it to the job summary. The exit code is 1 if
+something breaks or changes.
 
 ## GitHub Action
 
