@@ -60,9 +60,11 @@ function nodeModules (dir) {
   }
 }
 
+// Sass reports real paths, and on Windows the working directory may be a short name (RUNNER~1).
+const CWDS = [process.cwd(), fs.realpathSync.native(process.cwd())]
 const rel = (f) => {
-  const r = path.relative(process.cwd(), f)
-  return (r.startsWith('..') ? f : r).replace(/\\/g, '/')
+  const r = CWDS.map((d) => path.relative(d, f)).find((x) => !x.startsWith('..') && !path.isAbsolute(x))
+  return (r || f).replace(/\\/g, '/')
 }
 const at = (x) => x && x.file ? `${rel(x.file)}:${x.line}` : ''
 const WHY = {
