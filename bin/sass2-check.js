@@ -58,7 +58,10 @@ function nodeModules (dir) {
   }
 }
 
-const rel = (f) => { const r = path.relative(process.cwd(), f); return r.startsWith('..') ? f : r }
+const rel = (f) => {
+  const r = path.relative(process.cwd(), f)
+  return (r.startsWith('..') ? f : r).replace(/\\/g, '/')
+}
 const at = (x) => x && x.file ? `${rel(x.file)}:${x.line}` : ''
 const WHY = {
   'slash-div': '"/" no longer divides: use math.div()',
