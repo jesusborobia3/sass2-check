@@ -30,6 +30,15 @@ CHANGES  a.scss (1)
            a.scss:1  $w / 4  ("/" no longer divides: use math.div())
 ```
 
+If your bundler injects Sass with `additionalData`, pass the same code with `--prepend`:
+
+```sh
+npx github:jesusborobia3/sass2-check src --alias @=src --prepend '@use "@/vars" as *;'
+```
+
+The snippet runs before each entry file. Imported files keep their own scope and line numbers.
+Use the entry's syntax (omit the semicolon for indented `.sass` files).
+
 Use `--ignore <path>` to exclude an entry file or directory from discovery.
 Paths are relative to the current directory; repeat the option for multiple paths.
 This does not affect how Sass resolves imports.

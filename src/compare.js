@@ -20,7 +20,7 @@ function removedInV2 () {
 }
 
 function compile (sass, files, opts) {
-  const job = { sass, files, loadPaths: opts.loadPaths || [], aliases: opts.aliases || {} }
+  const job = { sass, files, loadPaths: opts.loadPaths || [], aliases: opts.aliases || {}, prepend: opts.prepend }
   const r = spawnSync(process.execPath, [path.join(__dirname, 'worker.js')], {
     input: JSON.stringify(job), encoding: 'utf8', timeout: opts.timeout || 300000, maxBuffer: 1 << 30, cwd: opts.cwd, env: opts.env || process.env
   })

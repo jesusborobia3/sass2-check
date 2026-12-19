@@ -1,6 +1,6 @@
 'use strict'
 // Child process: compiles files with one Sass version, so a crash or an endless loop stays here.
-// stdin: {sass, files, loadPaths, aliases}; stdout: one JSON line per file.
+// stdin: {sass, files, loadPaths, aliases, prepend}; stdout: one JSON line per file.
 const fs = require('fs')
 const path = require('path')
 const { pathToFileURL, fileURLToPath } = require('url')
@@ -9,11 +9,19 @@ const job = JSON.parse(fs.readFileSync(0, 'utf8'))
 const sass = require(job.sass)
 const aliases = Object.entries(job.aliases || {})
 
-function where (span) {
+const prefix = job.prepend ? job.prepend.replace(/\r\n?/g, '\n') + '\n' : ''
+const offset = prefix.split('\n').length - 1
+
+function where (span, entry) {
   if (!span) return null
   let file = ''
   try { file = span.url ? fileURLToPath(span.url) : '' } catch { file = String(span.url) }
-  return { file, line: span.start.line + 1, text: (span.text || '').replace(/\s+/g, ' ').slice(0, 120) }
+  let line = span.start.line + 1
+  if (prefix && file === entry) {
+    if (line <= offset) file = '--prepend'
+    else line -= offset
+  }
+  return { file, line, text: (span.text || '').replace(/\s+/g, ' ').slice(0, 120) }
 }
 
 const importer = {
@@ -31,7 +39,7 @@ for (const file of job.files) {
   const out = { file, notes: [] }
   const seen = new Set()
   try {
-    const r = sass.compile(file, {
+    const options = {
       loadPaths: job.loadPaths,
       importers: [importer, new sass.NodePackageImporter(path.dirname(file))],
       charset: false,
@@ -40,7 +48,7 @@ for (const file of job.files) {
         debug () {},
         warn (message, o) {
           if (!o.deprecation) return
-          const at = where(o.span)
+          const at = where(o.span, file)
           const id = o.deprecationType.id
           const key = id + (at ? at.file + at.line + at.text : message)
           if (seen.has(key) || out.notes.length >= 400) return
@@ -48,11 +56,15 @@ for (const file of job.files) {
           out.notes.push({ id, ...at })
         }
       }
-    })
-    out.css = r.css
+    }
+    if (prefix) {
+      const syntax = file.endsWith('.sass') ? 'indented' : file.endsWith('.css') ? 'css' : 'scss'
+      const source = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+      out.css = sass.compileString(prefix + source, { ...options, url: pathToFileURL(file), syntax }).css
+    } else out.css = sass.compile(file, options).css
   } catch (e) {
     out.error = String(e.sassMessage || e.message).slice(0, 400)
-    out.at = where(e.span)
+    out.at = where(e.span, file)
   }
   process.stdout.write(JSON.stringify(out) + '\n')
 }

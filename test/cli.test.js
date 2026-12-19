@@ -44,6 +44,36 @@ test('node_modules, ~package and --alias are resolved', () => {
   assert.match(r.stdout, /1 same/)
 })
 
+test('--prepend supplies every entry and keeps entry and partial line numbers', () => {
+  const dir = project({
+    'theme/_vars.scss': '$w: 10px;',
+    'src/_local.scss': '$n: 8px;\n.local { width: $n / 2 }',
+    'src/a.scss': '@use "local";\n\n.a { width: $w / 4 }',
+    'src/b.scss': '// heading\n.b { width: ($w / 4) * 2 }'
+  })
+  const r = run(dir, 'src', '--alias', '@=theme', '--prepend', '// injected\r\n@use "@/vars" as *;', '--format', 'json')
+  assert.equal(r.status, 1, r.stderr)
+  const [a, b] = JSON.parse(r.stdout).results
+  assert.equal(a.status, 'changes')
+  assert.deepEqual(a.sites.map(s => [path.basename(s.file), s.line]), [['_local.scss', 2], ['a.scss', 3]])
+  assert.equal(b.status, 'breaks')
+  assert.equal(b.at.line, 2)
+})
+
+test('errors in the injected code point to --prepend instead of the entry', () => {
+  const r = run(project({ 'a.scss': '.a { color: red }' }), '--prepend', '// injected\n@error "stop";', '--format', 'json')
+  const [a] = JSON.parse(r.stdout).results
+  assert.equal(a.status, 'fails-in-v1')
+  assert.equal(a.at.file, '--prepend')
+  assert.equal(a.at.line, 2)
+})
+
+test('--prepend keeps indented Sass syntax', () => {
+  const r = run(project({ 'a.sass': '.a\n  color: $color' }), '--prepend=$color: red')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /1 same/)
+})
+
 test('json and github formats', () => {
   const dir = project({ 'a.scss': '.a { color: lighten(#336699, 10%) }' })
   const j = JSON.parse(run(dir, '--format', 'json').stdout)
@@ -83,7 +113,7 @@ test('markdown format has no table when nothing changes', () => {
 
 test('bad usage exits with 2', () => {
   const dir = project({ 'a.scss': '' })
-  for (const args of [['--nope'], ['missing.scss'], ['--format', 'xml'], ['--max', '0'], ['--alias', 'x']]) assert.equal(run(dir, ...args).status, 2, args.join(' '))
+  for (const args of [['--nope'], ['--prepend'], ['missing.scss'], ['--format', 'xml'], ['--max', '0'], ['--alias', 'x']]) assert.equal(run(dir, ...args).status, 2, args.join(' '))
   assert.equal(run(project({ 'x.txt': '' })).status, 2)
 })
 

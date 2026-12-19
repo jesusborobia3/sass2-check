@@ -14,6 +14,7 @@ Options:
   --ignore <path>      skip a file or directory relative to the current directory (repeatable)
   --load-path <dir>    extra load path (repeatable); the nearest node_modules is always added
   --alias <name=dir>   bundler alias, for example --alias @=src (repeatable)
+  --prepend <sass>     add Sass before each entry, like a bundler's additionalData
   --format <f>         text (default), json, github, markdown
   --max <n>            differences to print per file (default 5)
   -h, --help           this help
@@ -36,6 +37,7 @@ function parse (argv) {
     if (a === '-h' || a === '--help') o.help = true
     else if (a === '--ignore') o.ignores.push(path.resolve(value()))
     else if (a === '--load-path') o.loadPaths.push(path.resolve(value()))
+    else if (a === '--prepend') o.prepend = value()
     else if (a === '--alias') {
       const [name, dir] = value().split('=')
       if (!name || !dir) throw new Error('--alias needs name=dir')
@@ -157,7 +159,7 @@ function main () {
     return 2
   }
   const nm = nodeModules(process.cwd())
-  const results = compare([...new Set(files)], { loadPaths: [...(nm ? [nm] : []), ...o.loadPaths], aliases: o.aliases })
+  const results = compare([...new Set(files)], { loadPaths: [...(nm ? [nm] : []), ...o.loadPaths], aliases: o.aliases, prepend: o.prepend })
   if (o.format === 'json') console.log(JSON.stringify({ versions, results }, null, 2))
   else { const t = o.format === 'github' ? github(results) : o.format === 'markdown' ? markdown(results) : text(results, o); if (t) console.log(t) }
   return results.some((r) => r.status === 'breaks' || r.status === 'changes') ? 1 : 0
