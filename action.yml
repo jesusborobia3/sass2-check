@@ -30,4 +30,5 @@ runs:
         for x in "${load[@]}"; do args+=(--load-path "$x"); done
         for x in "${alias[@]}"; do args+=(--alias "$x"); done
         node "$GITHUB_ACTION_PATH/bin/sass2-check.js" "${args[@]}" --format github || [ $? -eq 1 ]
+        node "$GITHUB_ACTION_PATH/bin/sass2-check.js" "${args[@]}" --format markdown >> "$GITHUB_STEP_SUMMARY" || [ $? -eq 1 ]
         node "$GITHUB_ACTION_PATH/bin/sass2-check.js" "${args[@]}"

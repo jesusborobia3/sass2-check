@@ -6,10 +6,15 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: [20, 22]
+        include:
+          - os: windows-latest
+            node: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,7 +22,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: test ! -f data/index.json || node index/site.js data "$RUNNER_TEMP/site"
+      - if: runner.os == 'Linux'
+        run: test ! -f data/index.json || node index/site.js data "$RUNNER_TEMP/site"
   action:
     runs-on: ubuntu-latest
     steps:
