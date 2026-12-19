@@ -86,3 +86,19 @@ test('bad usage exits with 2', () => {
   for (const args of [['--nope'], ['missing.scss'], ['--format', 'xml'], ['--max', '0'], ['--alias', 'x']]) assert.equal(run(dir, ...args).status, 2, args.join(' '))
   assert.equal(run(project({ 'x.txt': '' })).status, 2)
 })
+
+test('repeatable --ignore skips exact files and directory trees', (t) => {
+  const css = '.example { color: red }'
+  const dir = project({
+    'src/generated/nested/a.scss': css,
+    'src/generated-extra/b.scss': css,
+    'src/skip.scss': css,
+    'src/keep.scss': css
+  })
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  for (const entries of [[], ['src', 'src/skip.scss']]) {
+    const r = run(dir, ...entries, '--ignore', 'src/generated', '--ignore=src/skip.scss', '--format=json')
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(JSON.parse(r.stdout).results.map(({ file }) => path.relative(dir, file).split(path.sep).join('/')), ['src/generated-extra/b.scss', 'src/keep.scss'])
+  }
+})

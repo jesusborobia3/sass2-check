@@ -11,6 +11,7 @@ Compiles each file with Sass ${versions.v1} and ${versions.v2} and reports what 
 what compiles to different CSS. Without paths it takes every non-partial .scss and .sass here.
 
 Options:
+  --ignore <path>      skip a file or directory relative to the current directory (repeatable)
   --load-path <dir>    extra load path (repeatable); the nearest node_modules is always added
   --alias <name=dir>   bundler alias, for example --alias @=src (repeatable)
   --format <f>         text (default), json, github, markdown
@@ -21,7 +22,7 @@ Exit code: 0 same CSS, 1 something breaks or changes, 2 bad usage.
 `
 
 function parse (argv) {
-  const o = { paths: [], loadPaths: [], aliases: {}, format: 'text', max: 5 }
+  const o = { paths: [], ignores: [], loadPaths: [], aliases: {}, format: 'text', max: 5 }
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i]
     let inline
@@ -33,6 +34,7 @@ function parse (argv) {
       return v
     }
     if (a === '-h' || a === '--help') o.help = true
+    else if (a === '--ignore') o.ignores.push(path.resolve(value()))
     else if (a === '--load-path') o.loadPaths.push(path.resolve(value()))
     else if (a === '--alias') {
       const [name, dir] = value().split('=')
@@ -136,10 +138,15 @@ function main () {
   try {
     o = parse(process.argv.slice(2))
     if (o.help) { process.stdout.write(HELP); return 0 }
+    const ignored = (file) => o.ignores.some((ignore) => {
+      const relative = path.relative(ignore, file)
+      return relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
+    })
     for (const p of o.paths.length ? o.paths : ['.']) {
       const abs = path.resolve(p)
       if (!fs.existsSync(abs)) throw new Error(`${p} does not exist`)
-      if (fs.statSync(abs).isDirectory()) files.push(...walk(abs).filter((f) => !isPartial(f)))
+      if (ignored(abs)) continue
+      if (fs.statSync(abs).isDirectory()) files.push(...walk(abs, undefined, ignored).filter((f) => !isPartial(f)))
       else files.push(abs)
     }
     if (!files.length) throw new Error('no .scss or .sass files found (files starting with "_" are skipped unless you name them)')
