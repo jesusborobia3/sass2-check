@@ -30,6 +30,10 @@ CHANGES  a.scss (1)
            a.scss:1  $w / 4  ("/" no longer divides: use math.div())
 ```
 
+Use `--ignore <path>` to exclude an entry file or directory from discovery.
+Paths are relative to the current directory; repeat the option for multiple paths.
+This does not affect how Sass resolves imports.
+
 `--format json` and `--format github` are there for scripts and CI. The exit code is 1 if something breaks or changes.
 
 ## GitHub Action
