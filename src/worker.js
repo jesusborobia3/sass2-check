@@ -12,12 +12,19 @@ const aliases = Object.entries(job.aliases || {})
 const prefix = job.prepend ? job.prepend.replace(/\r\n?/g, '\n') + '\n' : ''
 const offset = prefix.split('\n').length - 1
 
+// On Windows the same file can come back with a short name (RUNNER~1) or another drive-letter case.
+function sameFile (a, b) {
+  if (a === b) return true
+  if (!a || path.basename(a).toLowerCase() !== path.basename(b).toLowerCase()) return false
+  try { return path.relative(fs.realpathSync.native(a), fs.realpathSync.native(b)) === '' } catch { return false }
+}
+
 function where (span, entry) {
   if (!span) return null
   let file = ''
   try { file = span.url ? fileURLToPath(span.url) : '' } catch { file = String(span.url) }
   let line = span.start.line + 1
-  if (prefix && file === entry) {
+  if (prefix && sameFile(file, entry)) {
     if (line <= offset) file = '--prepend'
     else line -= offset
   }
