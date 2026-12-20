@@ -38,12 +38,35 @@ function start () {
     $('n').textContent = n + ' shown'
   }
 
-  function fromHash () {
-    let h = ''
-    try { h = decodeURIComponent(location.hash.slice(1)) } catch { return }
+  function anchor () {
+    try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' }
+  }
+
+  function restore () {
+    const params = new URLSearchParams(location.search)
+    q.value = params.get('q') || ''
+    const show = params.get('show')
+    filter = buttons.some((b) => b.dataset.f === show) ? show : (q.value ? 'all' : 'attention')
+    apply()
+
+    const h = anchor()
     if (!h) return
-    const r = document.getElementById(h)
-    if (r && r.dataset.name) { filter = 'all'; q.value = ''; apply(); r.scrollIntoView() } else $('n').textContent = `"${h}" is not in the index`
+    const r = $(h)
+    if (!r || !r.dataset.name) { $('n').textContent = `"${h}" is not in the index`; return }
+    if (r.hidden) { filter = 'all'; q.value = ''; apply() }
+    r.scrollIntoView()
+  }
+
+  function update () {
+    apply()
+    const url = new URL(location.href)
+    if (filter === 'attention' && !q.value) url.searchParams.delete('show')
+    else url.searchParams.set('show', filter)
+    if (q.value) url.searchParams.set('q', q.value)
+    else url.searchParams.delete('q')
+    // A stale anchor would undo the new filter on reload.
+    if (url.hash && $(anchor())?.hidden) url.hash = ''
+    history.replaceState(history.state, '', url)
   }
 
   function mine () {
@@ -71,13 +94,12 @@ function start () {
     out.append(ul)
   }
 
-  for (const b of buttons) b.onclick = () => { filter = b.dataset.f; apply() }
-  q.oninput = () => { if (q.value && filter === 'attention') filter = 'all'; apply() }
+  for (const b of buttons) b.onclick = () => { filter = b.dataset.f; update() }
+  q.oninput = () => { if (q.value && filter === 'attention') filter = 'all'; update() }
   $('pkg').oninput = mine
-  window.addEventListener('hashchange', fromHash)
-  apply()
+  window.addEventListener('hashchange', restore)
+  restore()
   mine()
-  fromHash()
 }
 
 if (typeof document !== 'undefined') start()

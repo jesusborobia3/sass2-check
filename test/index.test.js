@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('fs')
 const path = require('path')
+const vm = require('node:vm')
 const { join, changes } = require('../index/merge')
 const { html, rss, ORDER, LABEL, HELP } = require('../index/site')
 const { packageNames } = require('../index/app')
@@ -50,6 +51,39 @@ test('probe verdicts', () => {
   assert.equal(summarize([f('same', { empty: true })]).verdict, 'loads')
   assert.equal(summarize([f('same')]).verdict, 'same')
   assert.equal(summarize([f('fails-in-v1', { error: 'no file' })]).verdict, 'untested')
+})
+
+test('index links restore and update filters without hiding a linked package', () => {
+  const rows = ['breaks', 'same'].map((v) => ({ dataset: { name: '@scope/' + v, v } }))
+  const buttons = ['attention', 'breaks', 'all'].map((f) => ({ dataset: { f } }))
+  const ids = { q: { value: '' }, n: {}, pkg: { value: '' }, mine: {}, 'scope/same': rows[1] }
+  const document = {
+    getElementById: (id) => ids[id],
+    querySelectorAll: (selector) => selector === 'tbody tr' ? rows : buttons
+  }
+  const location = new URL('https://example.org/?show=breaks&q=%40scope%2F')
+  const history = { replaceState: (_, title, url) => { location.href = url } }
+  const events = {}
+  const window = { addEventListener: (name, fn) => { events[name] = fn } }
+  vm.runInNewContext(fs.readFileSync(require.resolve('../index/app'), 'utf8'), { document, window, location, history, URL, URLSearchParams })
+
+  assert.equal(ids.q.value, '@scope/')
+  assert.equal(buttons[1].className, 'on')
+  assert.deepEqual(rows.map((r) => r.hidden), [false, true])
+  buttons[2].onclick()
+  assert.equal(location.searchParams.get('show'), 'all')
+  ids.q.value = 'a+b & c'
+  ids.q.oninput()
+  assert.equal(location.searchParams.get('q'), ids.q.value)
+
+  let scrolled = false
+  rows[1].scrollIntoView = () => { scrolled = true }
+  location.hash = '#scope/same'
+  events.hashchange()
+  assert.ok(scrolled && !rows[1].hidden)
+  buttons[1].onclick()
+  assert.equal(location.hash, '')
+  assert.ok(!location.searchParams.has('q'))
 })
 
 test('published data: every package has a known verdict', () => {
