@@ -72,6 +72,8 @@ body{font:15px/1.45 system-ui,sans-serif;max-width:1150px;margin:2em auto;paddin
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:.4em;vertical-align:top;text-align:left;overflow-wrap:anywhere}td.n{text-align:right;white-space:nowrap}
 .st{padding:.1em .4em;border-radius:3px;background:#eee;white-space:nowrap}.breaks{background:#f7c6c6}.changes{background:#fbe3c0}.same{background:#d9f2d9}.loads{background:#e6f0e6}
 .muted{color:#666}button{margin:.1em;cursor:pointer}button.on{font-weight:bold}tr:target{outline:2px solid #36c}input{padding:.3em}code{font-size:90%}textarea{width:100%;box-sizing:border-box;font-family:monospace}
+/* phones: one card per row instead of a table wider than the screen */
+@media (max-width:700px){thead{display:none}table,tbody,tr,td{display:block}tr[hidden]{display:none}tr{border-bottom:1px solid #8886;padding:.6em 0}td,td.n,td.num{border:0;padding:.1em 0;text-align:left;overflow-wrap:anywhere}td:empty{display:none}td:nth-child(2):not(:empty)::before{content:"Weekly downloads: ";font-size:85%;opacity:.7}td:nth-child(4):not(:empty)::before{content:"Sass 1 → Sass 2: ";font-size:85%;opacity:.7}}
 </style></head><body>
 <h1>Which npm packages compile with Sass 2</h1>
 <p>${pkgs.length} npm packages that publish <code>.scss</code> or <code>.sass</code>, each compiled with Sass ${esc(idx.versions.v1)} and ${esc(idx.versions.v2)}, comparing the CSS.
