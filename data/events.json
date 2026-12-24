@@ -1,1 +1,10 @@
-[]
+[
+ {
+  "date": "2026-12-24T12:20:47.288Z",
+  "name": "@ultimat3/ui",
+  "from": "breaks",
+  "to": "same",
+  "version": "33.2.0",
+  "prevVersion": "32.0.1"
+ }
+]
